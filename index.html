@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Responsive Weather App</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom Styles */
+        body {
+            background-color: #1F2937; /* Dark Gray background */
+            font-family: 'Inter', sans-serif;
+        }
+        .card {
+            background-color: rgba(31, 41, 55, 0.8); /* Slightly transparent dark card */
+            backdrop-filter: blur(10px); /* Blur effect for modern look */
+            border: 1px solid rgba(75, 85, 99, 0.5); /* Subtle border */
+        }
+        .weather-icon {
+            font-size: 3rem; /* Large icon size */
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Main Weather Container -->
+    <div class="w-full max-w-xl p-6 rounded-3xl shadow-2xl card text-white space-y-6">
+        
+        <h1 class="text-3xl font-extrabold text-center text-indigo-400">
+            Global Weather Tracker
+        </h1>
+
+        <!-- Search Bar -->
+        <form id="city-search-form" class="flex gap-2">
+            <input type="text" id="city-input" placeholder="Enter city name (e.g., London, Tokyo)"
+                   class="flex-grow p-3 rounded-xl bg-gray-700 text-white placeholder-gray-400 border border-transparent focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+                   required>
+            <button type="submit" id="search-button"
+                    class="bg-indigo-600 text-white font-semibold py-3 px-6 rounded-xl hover:bg-indigo-700 transition disabled:opacity-50">
+                Search
+            </button>
+        </form>
+
+        <!-- Loading & Error Messages -->
+        <div id="message-area" class="text-center text-sm font-medium h-6">
+            <!-- Messages (e.g., Loading, Error) will appear here -->
+        </div>
+
+        <!-- Current Weather Display -->
+        <div id="current-weather-display" class="hidden">
+            <div class="flex items-center justify-between border-b border-gray-600 pb-4 mb-4">
+                <div>
+                    <h2 id="city-name" class="text-4xl font-bold">--</h2>
+                    <p id="current-date" class="text-gray-400 text-sm"></p>
+                </div>
+                <div class="text-right">
+                    <div id="main-temp" class="text-7xl font-light text-indigo-300">--°C</div>
+                    <p id="description" class="text-lg capitalize text-gray-300">--</p>
+                </div>
+            </div>
+
+            <!-- Details Grid -->
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Humidity:</span>
+                    <span id="humidity">--%</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Wind Speed:</span>
+                    <span id="wind-speed">-- km/h</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Feels Like:</span>
+                    <span id="feels-like">--°C</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Pressure:</span>
+                    <span id="pressure">-- hPa</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 5-Day Forecast -->
+        <div id="forecast-display" class="hidden pt-4 border-t border-gray-600">
+            <h3 class="text-xl font-semibold mb-3">5-Day Forecast</h3>
+            <div id="forecast-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <!-- Forecast items will be injected here -->
+            </div>
+        </div>
+
+        <!-- Placeholder for API key instruction -->
+        <div id="api-key-note" class="text-center text-xs text-red-400 mt-4">
+            <p><strong>NOTE:</strong> This demo uses mock data. To make it work in the real world, you must insert a real Weather API key in the JavaScript code.</p>
+        </div>
+
+    </div>
+
+    <script>
+        // --- JAVASCRIPT LOGIC START ---
+
+        // Mock API data structure for demonstration
+        // Replace this entire MOCK_WEATHER_DATA block and the getWeatherData function
+        // with a real API call (e.g., OpenWeatherMap) to make it live.
+        const MOCK_WEATHER_DATA = {
+            "London": {
+                current: {
+                    temp: 18, description: "light rain", humidity: 75, wind: 15, feelsLike: 17, pressure: 1012
+                },
+                forecast: [
+                    { day: "Mon", max: 20, min: 14, icon: "🌧️" },
+                    { day: "Tue", max: 22, min: 15, icon: "☀️" },
+                    { day: "Wed", max: 19, min: 13, icon: "☁️" },
+                    { day: "Thu", max: 21, min: 14, icon: "🌤️" },
+                    { day: "Fri", max: 24, min: 16, icon: "☀️" }
+                ]
+            },
+            "Tokyo": {
+                current: {
+                    temp: 29, description: "clear sky", humidity: 60, wind: 8, feelsLike: 31, pressure: 1008
+                },
+                forecast: [
+                    { day: "Mon", max: 30, min: 25, icon: "☀️" },
+                    { day: "Tue", max: 32, min: 26, icon: "☀️" },
+                    { day: "Wed", max: 31, min: 25, icon: "🌤️" },
+                    { day: "Thu", max: 28, min: 23, icon: "⛈️" },
+                    { day: "Fri", max: 27, min: 22, icon: "🌧️" }
+                ]
+            },
+            "Default": {
+                current: {
+                    temp: 25, description: "scattered clouds", humidity: 50, wind: 10, feelsLike: 26, pressure: 1015
+                },
+                forecast: [
+                    { day: "Mon", max: 26, min: 18, icon: "☁️" },
+                    { day: "Tue", max: 27, min: 19, icon: "🌤️" },
+                    { day: "Wed", max: 25, min: 17, icon: "🌧️" },
+                    { day: "Thu", max: 29, min: 20, icon: "☀️" },
+                    { day: "Fri", max: 28, min: 19, icon: "☀️" }
+                ]
+            }
+        };
+
+        // --- 1. Configuration (For real API implementation) ---
+        // To use a real API like OpenWeatherMap, set your API key here:
+        // const WEATHER_API_KEY = "YOUR_API_KEY_HERE";
+        // const API_BASE_URL = "https://api.openweathermap.org/data/2.5/"; 
+        
+        const elements = {
+            form: document.getElementById('city-search-form'),
+            input: document.getElementById('city-input'),
+            messageArea: document.getElementById('message-area'),
+            currentDisplay: document.getElementById('current-weather-display'),
+            forecastDisplay: document.getElementById('forecast-display'),
+            cityName: document.getElementById('city-name'),
+            mainTemp: document.getElementById('main-temp'),
+            description: document.getElementById('description'),
+            humidity: document.getElementById('humidity'),
+            windSpeed: document.getElementById('wind-speed'),
+            feelsLike: document.getElementById('feels-like'),
+            pressure: document.getElementById('pressure'),
+            forecastGrid: document.getElementById('forecast-grid'),
+            currentDate: document.getElementById('current-date')
+        };
+
+        // --- 2. Utility Functions ---
+
+        /**
+         * Clears all weather displays and messages.
+         */
+        function clearDisplay() {
+            elements.currentDisplay.classList.add('hidden');
+            elements.forecastDisplay.classList.add('hidden');
+            elements.messageArea.textContent = '';
+            elements.forecastGrid.innerHTML = '';
+        }
+
+        /**
+         * Sets the loading message.
+         * @param {string} text - The loading/status message.
+         */
+        function setStatus(text) {
+            elements.messageArea.textContent = text;
+        }
+
+        /**
+         * Formats the current date.
+         */
+        function getCurrentDate() {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            return new Date().toLocaleDateString('en-US', options);
+        }
+
+        // --- 3. Mock Data Fetch (Replace with real API) ---
+
+        /**
+         * Fetches weather data for a given city (using mock data).
+         * @param {string} city - The name of the city.
+         * @returns {Promise<object>} The weather data object.
+         */
+        async function getWeatherData(city) {
+            setStatus(`Fetching weather for ${city}...`);
+            
+            // Simulate network delay
+            await new Promise(resolve => setTimeout(resolve, 1000)); 
+
+            // --- REAL API INTEGRATION POINT (Insert actual fetch logic here) ---
+            
+            // Mock Data Logic
+            // This is simple lookup to demonstrate functionality
+            const normalizedCity = city.trim();
+            const data = MOCK_WEATHER_DATA[normalizedCity] || MOCK_WEATHER_DATA.Default;
+            
+            if (normalizedCity.toLowerCase() === 'error') {
+                 setStatus('Error: City not found or API limit reached.');
+                 return null;
+            }
+            
+            setStatus('');
+            return {
+                cityName: normalizedCity,
+                ...data
+            };
+        }
+
+        // --- 4. UI Rendering Logic ---
+
+        /**
+         * Renders the fetched weather data to the UI.
+         * @param {object} data - The weather data object.
+         */
+        function updateUI(data) {
+            if (!data) {
+                clearDisplay();
+                return;
+            }
+
+            // Update Current Weather
+            elements.cityName.textContent = data.cityName;
+            elements.currentDate.textContent = getCurrentDate();
+            elements.mainTemp.textContent = `${data.current.temp}°C`;
+            elements.description.textContent = data.current.description;
+            elements.humidity.textContent = `${data.current.humidity}%`;
+            elements.windSpeed.textContent = `${data.current.wind} km/h`;
+            elements.feelsLike.textContent = `${data.current.feelsLike}°C`;
+            elements.pressure.textContent = `${data.current.pressure} hPa`;
+            
+            elements.currentDisplay.classList.remove('hidden');
+
+            // Update Forecast
+            elements.forecastGrid.innerHTML = ''; // Clear previous forecast
+            data.forecast.forEach(item => {
+                const forecastItem = document.createElement('div');
+                forecastItem.className = 'flex flex-col items-center p-3 rounded-xl bg-gray-700 shadow-md';
+                forecastItem.innerHTML = `
+                    <p class="font-semibold text-sm mb-1 text-gray-300">${item.day}</p>
+                    <span class="weather-icon text-2xl">${item.icon}</span>
+                    <p class="text-white mt-1">${item.max}° / <span class="text-gray-400">${item.min}°</span></p>
+                `;
+                elements.forecastGrid.appendChild(forecastItem);
+            });
+            
+            elements.forecastDisplay.classList.remove('hidden');
+        }
+
+        // --- 5. Event Handler ---
+
+        /**
+         * Handles the search form submission.
+         * @param {Event} event - The submit event.
+         */
+        async function handleSearch(event) {
+            // Check if event is passed (from form submission) or is an object (from DOMContentLoaded)
+            if (event && event.preventDefault) {
+                event.preventDefault();
+            }
+            
+            const city = elements.input.value.trim() || 'Default'; // Use 'Default' on initial load
+            if (!city) return;
+
+            clearDisplay();
+            setStatus(`Searching for "${city}"...`);
+
+            // Disable search button while fetching
+            const searchButton = document.getElementById('search-button');
+            searchButton.disabled = true;
+
+            const weatherData = await getWeatherData(city);
+            updateUI(weatherData);
+
+            // Re-enable search button
+            searchButton.disabled = false;
+        }
+
+        // --- 6. Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            elements.form.addEventListener('submit', handleSearch);
+            // Load default weather when the page loads
+            handleSearch(); 
+        });
+
+        // --- JAVASCRIPT LOGIC END ---
+    </script>
+</body>
+</html>
